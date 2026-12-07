@@ -1,4 +1,5 @@
 {
   "course": "unpinned-git",
-  "valid": false
+  "valid": false,
+  "errors": ["bad-project"]
 }

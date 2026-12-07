@@ -1,0 +1,7 @@
+{
+  "course": "branch-ref",
+  "valid": false,
+  "errors": [
+    "bad-project"
+  ]
+}

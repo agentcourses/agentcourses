@@ -9,17 +9,27 @@ ROOT = Path(__file__).parents[1]
 PUBLISHED_0_1 = "616002d0869870fc9fc6a1cca17887f28d55f645"
 
 
-def test_clean_site_serves_both_schema_versions():
+def test_clean_site_serves_both_spec_schema_and_vector_sets():
     output = ROOT / "site/public/schemas"
     shutil.rmtree(output, ignore_errors=True)
     output.mkdir(parents=True)
     stale = output / "stale.json"
     stale.write_text("{}", encoding="utf-8")
-    subprocess.run(["node", "site/scripts/copy-schemas.mjs"], cwd=ROOT, check=True)
+    subprocess.run(["node", "site/scripts/copy-releases.mjs"], cwd=ROOT, check=True)
     assert not stale.exists()
     names = {p.name for p in (ROOT / "schemas").glob("*.json")}
-    assert {p.name for p in output.iterdir()} == {"0.1", "0.2"}
-    for version in ("0.1", "0.2"):
+    assert {p.name for p in output.iterdir()} == {"0.1", "1.0.0-rc.1"}
+    for version in ("0.1", "1.0.0-rc.1"):
+        public = output.parent
+        archive = public / "specification" / version / "specification.md"
+        source = subprocess.check_output(
+            ["git", "show", f"{PUBLISHED_0_1}:spec/specification.md"], cwd=ROOT
+        ) if version == "0.1" else (ROOT / "spec/specification.md").read_bytes()
+        assert archive.read_bytes() == source
+        index = json.loads((public / "conformance" / version / "index.json").read_text())
+        assert index["version"] == version
+        assert f"/conformance/{version}/cases/01-minimal-course/expected.json" in index["files"]
+        assert all((public / path.lstrip("/")).is_file() for path in index["files"])
         assert {p.name for p in (output / version).iterdir()} == names
         for name in names:
             schema = output / version / name
@@ -34,3 +44,5 @@ def test_clean_site_serves_both_schema_versions():
                 else (ROOT / "schemas" / name).read_bytes()
             )
             assert schema.read_bytes() == expected
+            if version == "0.1":
+                assert (ROOT / "schemas" / version / name).read_bytes() == expected

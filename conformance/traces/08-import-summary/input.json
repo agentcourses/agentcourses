@@ -1,0 +1,25 @@
+{
+  "id": "08-import-summary",
+  "setup": {
+    "session": "none",
+    "summary": {
+      "lessons": {
+        "add-a-tool": "done"
+      },
+      "objectives": {
+        "registered": {
+          "evidence": "checked",
+          "at": "2026-11-01T10:24:00Z"
+        }
+      }
+    }
+  },
+  "steps": [
+    {
+      "action": "import-summary"
+    },
+    {
+      "action": "agent-advance"
+    }
+  ]
+}

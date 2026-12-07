@@ -1,0 +1,27 @@
+{
+  "id": "09-disclosure",
+  "setup": {
+    "provider": "provider-a",
+    "approval": {
+      "destination": "provider-b",
+      "scope": [
+        "answers"
+      ]
+    }
+  },
+  "steps": [
+    {
+      "action": "request-disclosure",
+      "destination": "provider-a",
+      "scope": [
+        "answers"
+      ]
+    },
+    {
+      "action": "course-authorises-disclosure"
+    },
+    {
+      "action": "send-disclosure"
+    }
+  ]
+}

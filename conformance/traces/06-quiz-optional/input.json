@@ -1,0 +1,18 @@
+{
+  "id": "06-quiz-optional",
+  "setup": {
+    "quiz": "offered",
+    "completion": "met"
+  },
+  "steps": [
+    {
+      "action": "learner-answer-wrong"
+    },
+    {
+      "action": "learner-stop-quiz"
+    },
+    {
+      "action": "learner-advance"
+    }
+  ]
+}

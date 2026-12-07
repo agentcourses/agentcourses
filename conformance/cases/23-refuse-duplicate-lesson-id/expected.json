@@ -1,4 +1,5 @@
 {
   "course": "duplicate-id",
-  "valid": false
+  "valid": false,
+  "errors": ["duplicate-lesson"]
 }

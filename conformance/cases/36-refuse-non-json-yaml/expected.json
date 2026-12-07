@@ -1,0 +1,7 @@
+{
+  "course": "non-json-yaml",
+  "valid": false,
+  "errors": [
+    "bad-frontmatter"
+  ]
+}

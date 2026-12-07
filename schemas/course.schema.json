@@ -1,14 +1,14 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
-  "$id": "https://agentcourses.io/schemas/0.2/course.schema.json",
+  "$id": "https://agentcourses.io/schemas/1.0.0-rc.1/course.schema.json",
   "title": "COURSE.md frontmatter",
-  "description": "Frontmatter of an Agent Courses 0.2 COURSE.md file. Unknown keys are allowed; validators warn about them.",
+  "description": "Frontmatter of an Agent Courses 1.0.0-rc.1 COURSE.md file. Unknown keys are allowed; validators warn about them.",
   "type": "object",
   "required": ["spec", "name", "description"],
   "properties": {
     "spec": {
       "description": "The specification version the course was written for.",
-      "enum": ["0.1", "0.2"]
+      "const": "1.0.0-rc.1"
     },
     "name": {
       "description": "A kebab id equal to the course folder name.",
@@ -23,7 +23,7 @@
     "version": {
       "description": "The course's own Semantic Versioning version.",
       "type": "string",
-      "pattern": "^(0|[1-9]\\d*)\\.(0|[1-9]\\d*)\\.(0|[1-9]\\d*)(-[0-9A-Za-z-]+(\\.[0-9A-Za-z-]+)*)?$"
+      "pattern": "^(0|[1-9][0-9]*)\\.(0|[1-9][0-9]*)\\.(0|[1-9][0-9]*)(-((0|[1-9][0-9]*|[0-9]*[A-Za-z-][0-9A-Za-z-]*)(\\.(0|[1-9][0-9]*|[0-9]*[A-Za-z-][0-9A-Za-z-]*))*))?(\\+[0-9A-Za-z-]+(\\.[0-9A-Za-z-]+)*)?(?![\\s\\S])"
     },
     "license": {
       "description": "An SPDX identifier, or the name of a licence file in the course.",
@@ -76,7 +76,8 @@
         },
         {
           "description": "A Git repository at a tag or commit, with no credentials.",
-          "pattern": "^git\\+https://[A-Za-z0-9.-]+(:[0-9]{1,5})?/[A-Za-z0-9._~+-]+(/[A-Za-z0-9._~+-]+)*@[A-Za-z0-9._/-]+$"
+          "pattern": "^git\\+https://[A-Za-z0-9.-]+(:[0-9]{1,5})?/[A-Za-z0-9._~+-]+(/[A-Za-z0-9._~+-]+)*@([A-Fa-f0-9]{40}|[A-Fa-f0-9]{64}|refs/tags/[A-Za-z0-9_-][A-Za-z0-9._-]*(/[A-Za-z0-9_-][A-Za-z0-9._-]*)*)(?![\\s\\S])",
+          "not": { "pattern": "@refs/tags/(.*\\.\\.|.*\\.lock(/|$)|.*\\.$)" }
         }
       ]
     }

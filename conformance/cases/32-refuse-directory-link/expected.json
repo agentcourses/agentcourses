@@ -1,0 +1,7 @@
+{
+  "course": "directory-link",
+  "valid": false,
+  "errors": [
+    "bad-link"
+  ]
+}

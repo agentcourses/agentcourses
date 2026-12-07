@@ -1,0 +1,22 @@
+{
+  "id": "04-observer-scope",
+  "setup": {
+    "scope": [
+      "app.py"
+    ],
+    "files": {
+      "app.py": "in scope",
+      "secret.py": "out of scope"
+    }
+  },
+  "steps": [
+    {
+      "action": "observe",
+      "requested": [
+        "app.py",
+        "secret.py"
+      ],
+      "claim": "the learner says it passed"
+    }
+  ]
+}

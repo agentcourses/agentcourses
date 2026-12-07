@@ -38,7 +38,7 @@ def test_example_fixtures_pass(example, monkeypatch):
     # Example checks call `python`; use the interpreter running the tests.
     monkeypatch.setenv("PATH", f"{Path(sys.executable).parent}{os.pathsep}{os.environ['PATH']}")
     course, _ = load(example)
-    assert all(r.ok for r in run_fixtures(course))
+    assert all(r.ok for r in run_fixtures(course, trusted=True))
 
 
 def test_reference_reading_passes_every_case():

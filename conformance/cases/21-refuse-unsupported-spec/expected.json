@@ -1,4 +1,5 @@
 {
   "course": "future-spec",
-  "valid": false
+  "valid": false,
+  "errors": ["unsupported-spec"]
 }

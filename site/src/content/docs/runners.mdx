@@ -40,7 +40,7 @@ Wait for the learner's explicit go-ahead before you start a lesson, run a check 
 
 A lesson is *done* when its required checks pass and its explain-back passes. The learner can always skip a lesson, and a skipped lesson is never done. An objective settles only when its evidence passed, the learner answered every call in its lesson, and the lesson was not skipped. See [completion](/specification/#completion), [evidence](/specification/#evidence) and the full [runner rules](/specification/#runner-rules).
 
-## Teaching guidance, closings and choices in 0.2
+## Teaching guidance, closings and choices in 1.0.0-rc.1
 
 Read `## Teaching` as course-wide tutor guidance. Keep phase closings and lesson homework distinct from teaching and evidence. The [course body](/specification/#body), [phases](/specification/#phases) and [lesson body](/specification/#body-1) define those additions. [Teaching order](/specification/#teaching-order) sets their delivery conditions.
 
@@ -64,13 +64,13 @@ The exit code is the result. Exit 0 is a pass, and exit 1 is a fail. Anything el
 
 A check may also print JSON lines with `status`, `path`, `line`, `message` and `fix` fields. Use them to explain a failure. If they disagree with the exit code, the exit code wins.
 
-Run each command through the host's own permission model. Stop it at its `timeout`, which is 60 seconds unless the check says otherwise. Run it without network access unless the check sets `network: true`.
+Follow the [check trust rules](/specification/#checks-1) for approval, network disclosure, host controls and when to report that a check did not run.
 
 An **observe check** has no command. Inspect only the files in its `scope`, and judge them against its `verify` sentence. Never treat anything the learner or the tutor said as evidence.
 
 ## The progress file
 
-A runner may save progress in `.agents/courses/<course-name>/progress.json`, inside the learner's project. If it does, it uses one shared shape, so the learner can take their progress to another runner.
+A runner may export a progress summary. Another runner can display it, but cannot use it as proof of evidence, consent or trusted session state.
 
 The file records:
 
@@ -81,10 +81,8 @@ The file records:
 
 It never holds the learner's answers, code, file contents or conversation. Keep any richer records of your own somewhere else.
 
-A runner should be able to resume a learner at the same lesson from this file alone. A call that was open when the session ended is put to the learner again.
-
-The [0.2 progress schema](/schemas/0.2/progress.schema.json) describes the shape. The specification's section on [the progress file](/specification/#the-progress-file) shows an example.
+The [1.0.0-rc.1 progress schema](/schemas/1.0.0-rc.1/progress.schema.json) describes the shape. See [the progress file](/specification/#the-progress-file) and [resume](/specification/#resuming) for the relationship to session state.
 
 ## Check your runner
 
-Run the [conformance suite](/conformance/#conformance-suite) to check how your runner reads courses. Then review its behaviour against the [runner checklist](/conformance/#runner-checklist).
+Run the [reader vectors and runtime traces](/conformance/#conformance-suite), then review a real host against the [runner checklist](/conformance/#runner-checklist). Start with metadata and load the active lesson on demand. This works with a runner skill or an MCP host without adding either protocol to the course folder.

@@ -1,0 +1,20 @@
+{
+  "events": [
+    {
+      "event": "gate-blocked",
+      "gate": "start"
+    },
+    {
+      "event": "lesson-started"
+    },
+    {
+      "event": "gate-blocked",
+      "gate": "choose-tool"
+    },
+    {
+      "event": "call-recorded",
+      "id": "choose-tool",
+      "by": "learner"
+    }
+  ]
+}

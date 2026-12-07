@@ -1,0 +1,7 @@
+{
+  "course": "duplicate-key",
+  "valid": false,
+  "errors": [
+    "bad-frontmatter"
+  ]
+}

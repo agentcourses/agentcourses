@@ -9,12 +9,11 @@ from functools import cache
 from pathlib import Path
 from urllib.parse import unquote
 
-import yaml
 from jsonschema import Draft202012Validator
 
 from agentcourses import markdown as md
 
-SPEC_VERSION = "0.2"
+SPEC_VERSION = "1.0.0-rc.1"
 SUPPORTED_VERSIONS = {"0.1", SPEC_VERSION}
 KEBAB = re.compile(r"^[a-z0-9]+(-[a-z0-9]+)*$")
 COURSE_HEADINGS = {"Lessons", "Outcome", "Before you start", "Teaching"}
@@ -79,10 +78,9 @@ class Course:
 def schema(name: str, version: str = SPEC_VERSION) -> dict:
     packaged = Path(__file__).parent / "schemas"
     folder = packaged if packaged.is_dir() else Path(__file__).parents[2] / "schemas"
-    definition = json.loads((folder / f"{name}.schema.json").read_text(encoding="utf-8"))
-    if version == "0.1" and name == "lesson":
-        del definition["$defs"]["call"]["properties"]["preference"]
-    return definition
+    if version != SPEC_VERSION:
+        folder /= version
+    return json.loads((folder / f"{name}.schema.json").read_text(encoding="utf-8"))
 
 
 def load(root: str | Path) -> tuple[Course | None, list[Diagnostic]]:
@@ -151,7 +149,7 @@ class _Reader:
 
     def read(self):
         course_file = self.root / "COURSE.md"
-        if not course_file.is_file():
+        if not self.inside(course_file) or not course_file.is_file():
             self.error("missing-course-file", self.root, "the folder has no COURSE.md")
             return None, self.diagnostics
         try:
@@ -202,13 +200,16 @@ class _Reader:
             metadata=data.get("metadata") or {},
             lessons=lessons,
             phases=phases,
-            teaching=self.spec == "0.2" and "Teaching" in found,
+            teaching=self.spec == SPEC_VERSION and "Teaching" in found,
         )
         return course, self.diagnostics
 
     def check_schema(self, name, data, path, where=""):
-        validator = Draft202012Validator(schema(name, self.spec))
-        for problem in sorted(validator.iter_errors(data), key=lambda e: list(e.path)):
+        validator = Draft202012Validator(
+            schema(name, self.spec),
+            format_checker=Draft202012Validator.FORMAT_CHECKER if self.spec == SPEC_VERSION else None,
+        )
+        for problem in sorted(validator.iter_errors(data), key=lambda e: tuple(map(str, e.path))):
             location = ".".join(str(p) for p in problem.path)
             code = "bad-project" if location.startswith("project") else "bad-field"
             if name in ("rubric", "quiz"):
@@ -223,7 +224,7 @@ class _Reader:
         seen = set()
         for text, line in order:
             if text == addition and self.spec == "0.1":
-                self.warn("unsupported-heading", path, f"## {text} is ordinary text in spec 0.1; use spec 0.2 to recognise it", line)
+                self.warn("unsupported-heading", path, f"## {text} is ordinary text in spec 0.1; use spec {SPEC_VERSION} to recognise it", line)
                 continue
             if text in recognised and text in seen:
                 self.error("duplicate-heading", path, f"## {text} appears more than once", line)
@@ -260,7 +261,7 @@ class _Reader:
         for index, block in enumerate(section):
             if block.kind == "heading" and block.level == 3:
                 phase = {"title": block.text, "intro": "", "lessons": []}
-                if self.spec == "0.2":
+                if self.spec == SPEC_VERSION:
                     phase["closing"] = ""
                 phases.append(phase)
                 closing = False
@@ -269,10 +270,10 @@ class _Reader:
                 if not phase["lessons"]:
                     phase["intro"] = (phase["intro"] + "\n\n" + block.text).strip()
                 elif closing:
-                    if self.spec == "0.2":
+                    if self.spec == SPEC_VERSION:
                         phase["closing"] = (phase["closing"] + "\n\n" + block.text).strip()
                     elif not warned_closing:
-                        self.warn("unsupported-phase-closing", path, "a phase closing is ignored in spec 0.1; use spec 0.2 to recognise it", block.line)
+                        self.warn("unsupported-phase-closing", path, f"a phase closing is ignored in spec 0.1; use spec {SPEC_VERSION} to recognise it", block.line)
                         warned_closing = True
             elif block.kind == "list":
                 closing = index in last_lists
@@ -294,9 +295,12 @@ class _Reader:
         return entries, phases or None
 
     def read_lesson(self, href, line, course_file, seen):
-        target = (self.root / unquote(href.split("#")[0])).resolve()
-        if not md.is_relative(href) or target.name != "LESSON.md" or not target.is_file() or not target.is_relative_to(self.root):
+        target = self.link_target(course_file, href) if md.is_relative(href) else None
+        if target is None or target.name != "LESSON.md" or not target.is_file():
             self.error("bad-lesson-link", course_file, f"{href} is not a LESSON.md inside the course", line)
+            return None
+        if "tutor" in target.relative_to(self.root).parts:
+            self.error("tutor-link", course_file, f"link {href} exposes tutor-only material", line)
             return None
         folder = target.parent
         lesson_id = folder.name
@@ -333,11 +337,11 @@ class _Reader:
             minutes=data.get("minutes") if isinstance(data.get("minutes"), int) else None,
             checks=[self.read_check(c, target) for c in _dicts(data.get("checks")) if isinstance(c.get("id"), str)],
             calls=[
-                {key: value for key, value in c.items() if key != "preference" or self.spec == "0.2"}
+                {key: value for key, value in c.items() if key != "preference" or self.spec == SPEC_VERSION}
                 for c in _dicts(data.get("calls")) if isinstance(c.get("id"), str)
             ],
             objectives=[o for o in _dicts(data.get("objectives")) if isinstance(o.get("id"), str)],
-            headings={text for text, _ in order if text in LESSON_HEADINGS and (text != "Homework" or self.spec == "0.2")},
+            headings={text for text, _ in order if text in LESSON_HEADINGS and (text != "Homework" or self.spec == SPEC_VERSION)},
         )
         if "Goal" not in lesson.headings:
             self.error("missing-goal", target, "the lesson has no ## Goal section")
@@ -382,7 +386,7 @@ class _Reader:
             by = objective.get("by")
             if by == "explain-back" and "Explain back" not in lesson.headings:
                 self.error("unknown-evidence", path, f"objective {objective['id']!r} uses explain-back, but the lesson has none")
-            elif by != "explain-back" and by not in check_ids:
+            elif isinstance(by, str) and by != "explain-back" and by not in check_ids:
                 self.error("unknown-evidence", path, f"objective {objective['id']!r} names {by!r}, which is not a check in this lesson")
 
     def check_rubric(self, lesson, path):
@@ -391,7 +395,7 @@ class _Reader:
             if rubric.exists():
                 self.warn("unused-rubric", rubric, "the lesson has a rubric but no ## Explain back section")
             return
-        if not rubric.is_file():
+        if not self.inside(rubric) or not rubric.is_file():
             self.error("missing-rubric", path, "a lesson with ## Explain back needs tutor/rubric.md")
             return
         try:
@@ -412,17 +416,20 @@ class _Reader:
     def check_quiz(self, lesson, section, path) -> int:
         if section is None:
             return 0
-        questions = [item for block in section if block.kind == "list" for item in block.items]
+        lists = [block for block in section if block.kind == "list"]
+        if any(block.level != 1 for block in lists):
+            self.error("quiz-question-order", path, "quiz questions must be numbered")
+        questions = [item for block in lists for item in block.items]
         options = [sum(len(b.items) for b in item if b.kind == "list") for item in questions]
         if not questions or any(not 2 <= count <= 5 for count in options):
             self.error("bad-quiz", path, "each quiz question needs a nested list of 2 to 5 options")
         key_file = lesson.path / "tutor" / "quiz.yaml"
-        if not key_file.is_file():
+        if not self.inside(key_file) or not key_file.is_file():
             self.error("bad-quiz", path, "a lesson with ## Quiz needs tutor/quiz.yaml")
             return len(questions)
         try:
-            key = yaml.safe_load(key_file.read_text(encoding="utf-8"))
-        except (yaml.YAMLError, UnicodeError) as error:
+            key = md.load_yaml(key_file.read_text(encoding="utf-8"))
+        except (md.FrontmatterError, UnicodeError) as error:
             self.error("bad-quiz", key_file, f"tutor/quiz.yaml is not valid YAML: {error}")
             return len(questions)
         self.check_schema("quiz", key, key_file)
@@ -446,11 +453,29 @@ class _Reader:
         for href in md.links(body):
             if href in skip or not md.is_relative(href):
                 continue
-            target = (path.parent / unquote(href.split("#")[0])).resolve()
-            if not target.is_relative_to(self.root) or not target.exists():
-                self.error("bad-link", path, f"link {href} leaves the course or points at nothing")
+            target = self.link_target(path, href)
+            if target is None or not target.is_file():
+                self.error("bad-link", path, f"link {href} must lead to a file inside the course")
             elif "tutor" in target.relative_to(self.root).parts:
                 self.error("tutor-link", path, f"link {href} exposes tutor-only material")
+
+    def inside(self, path):
+        try:
+            return path.resolve().is_relative_to(self.root)
+        except (OSError, RuntimeError, ValueError):
+            return False
+
+    def link_target(self, path, href):
+        local = unquote(href.split("#", 1)[0])
+        if not local or local.startswith("/") or any(char in local for char in "\\?:\0"):
+            return None
+        try:
+            target = (path.parent / local).resolve()
+            if target.is_relative_to(self.root):
+                return target
+        except (OSError, RuntimeError, ValueError):
+            pass
+        return None
 
     def check_unlisted(self, listed, project):
         listed = set(listed)

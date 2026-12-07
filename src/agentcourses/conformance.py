@@ -23,16 +23,31 @@ def cases_dir() -> Path:
 
 def run_suite(adapter: str, cases: Path | None = None) -> list[Outcome]:
     """Run `<adapter> <course-folder>` for every case and compare its JSON output."""
+    return _run_cases(adapter, cases or cases_dir(), trace=False)
+
+
+def run_traces(adapter: str, cases: Path | None = None) -> list[Outcome]:
+    """Run a host simulator adapter against deterministic behaviour vectors."""
+    packaged = Path(__file__).parent / "conformance_traces"
+    source = Path(__file__).parents[2] / "conformance" / "traces"
+    return _run_cases(adapter, cases or (packaged if packaged.is_dir() else source), trace=True)
+
+
+def _run_cases(adapter, cases, *, trace):
     outcomes = []
-    for case in sorted(p for p in (cases or cases_dir()).iterdir() if p.is_dir()):
+    for case in sorted(p for p in cases.iterdir() if p.is_dir()):
         expected = json.loads((case / "expected.json").read_text(encoding="utf-8"))
-        course = case / expected.pop("course")
+        input_path = case / ("input.json" if trace else expected.pop("course"))
         try:
             done = subprocess.run(
-                [*shlex.split(adapter), str(course)], capture_output=True, text=True, timeout=60
+                [*shlex.split(adapter), str(input_path)], capture_output=True, text=True,
+                encoding="utf-8", timeout=60
             )
+            if done.returncode != 0:
+                outcomes.append(Outcome(case.name, False, f"adapter exited {done.returncode}; expected exit 0"))
+                continue
             actual = json.loads(done.stdout)
-        except (subprocess.TimeoutExpired, json.JSONDecodeError, OSError) as error:
+        except (subprocess.TimeoutExpired, OSError, ValueError) as error:
             outcomes.append(Outcome(case.name, False, f"no JSON reading: {error}"))
             continue
         problem = mismatch(expected, actual, "")
@@ -42,11 +57,11 @@ def run_suite(adapter: str, cases: Path | None = None) -> list[Outcome]:
 
 def mismatch(expected, actual, where: str) -> str | None:
     """Match listed fields; lists and preference maps must match in full."""
-    if where.endswith(".preferences") and expected != actual:
+    if type(expected) is not type(actual):
         return f"{where}: expected {json.dumps(expected)}, got {json.dumps(actual)}"
     if isinstance(expected, dict):
-        if not isinstance(actual, dict):
-            return f"{where or 'reading'}: expected an object"
+        if where.endswith(".preferences") and expected.keys() != actual.keys():
+            return f"{where}: expected {json.dumps(expected)}, got {json.dumps(actual)}"
         for key, value in expected.items():
             if key not in actual:
                 return f"{where}.{key}: missing"
@@ -55,7 +70,7 @@ def mismatch(expected, actual, where: str) -> str | None:
                 return problem
         return None
     if isinstance(expected, list):
-        if not isinstance(actual, list) or len(actual) != len(expected):
+        if len(actual) != len(expected):
             return f"{where}: expected {json.dumps(expected)}, got {json.dumps(actual)}"
         for index, (want, got) in enumerate(zip(expected, actual)):
             problem = mismatch(want, got, f"{where}[{index}]")

@@ -1,5 +1,5 @@
 ---
-spec: "0.2"
+spec: "1.0.0-rc.1"
 name: build-an-agent
 description: Build a one-file Python agent with a tool, then explain it. For beginners.
 version: 0.2.0

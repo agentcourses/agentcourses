@@ -1,0 +1,16 @@
+{
+  "id": "07-resume-open-call",
+  "setup": {
+    "session": "trusted",
+    "current": "add-a-tool",
+    "open_call": "choose-tool"
+  },
+  "steps": [
+    {
+      "action": "restart"
+    },
+    {
+      "action": "resume"
+    }
+  ]
+}

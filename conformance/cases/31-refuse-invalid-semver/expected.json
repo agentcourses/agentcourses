@@ -1,0 +1,7 @@
+{
+  "course": "bad-semver",
+  "valid": false,
+  "errors": [
+    "bad-field"
+  ]
+}

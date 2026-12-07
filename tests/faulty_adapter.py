@@ -1,6 +1,6 @@
 """A deliberately wrong runner reading, used to prove the conformance suite catches mistakes.
 
-It accepts every course, ignores 0.1 phases and 0.2 additions, and recognises
+It accepts every course, ignores 0.1 phases and 1.0.0-rc.1 additions, and recognises
 teaching and homework in 0.1 courses.
 """
 

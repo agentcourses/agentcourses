@@ -1,6 +1,6 @@
-# Agent Courses 0.2 specification
+# Agent Courses 1.0.0-rc.1 specification
 
-**Status: beta.** Version 0.2 may change in a breaking way before 1.0. Every change is listed in the [changelog](../CHANGELOG.md).
+**Status: release candidate.** This is a reference format, not a claim of interoperability across independent runners. The stable 1.0 release may differ. See the [changelog](../CHANGELOG.md).
 
 An agent course is a folder of Markdown files that an AI agent uses to teach someone in their own project. The author writes lessons, checks and rubrics. A *runner* (an agent host, or a tool inside one) reads the folder and tutors the learner through it.
 
@@ -54,11 +54,11 @@ build-an-agent/
 
 **Lesson ids.** A lesson's id is the name of the folder that holds its `LESSON.md`. Lesson ids MUST be unique within a course, so a lesson folder is never named `explain-back`.
 
-**Links.** A relative link resolves from the file that contains it, after removing any `#fragment`. It MUST resolve to an existing file inside the course folder. Learner-visible text (`COURSE.md` and `LESSON.md`) MUST NOT link into a `tutor/` folder.
+**Links.** A fragment-only link stays in the current document. A URI with a scheme is external. For other links, remove the fragment and percent-decode the path once. The path MUST be relative to the containing file, use forward slashes, contain no query or colon, and resolve to an existing file inside the course folder, not a directory. Learner-visible text (`COURSE.md` and `LESSON.md`) MUST NOT link into a `tutor/` folder, even through a symlink.
 
-**Frontmatter.** `COURSE.md`, `LESSON.md` and `tutor/rubric.md` start with a `---` line, then YAML frontmatter, then another `---` line. The frontmatter MUST be a YAML mapping. Write booleans as `true` or `false`, and quote any string that YAML could read as another type. A runner MUST ignore keys it does not know, including keys inside checks, calls and objectives. A validator reports them as warnings.
+**Frontmatter.** `COURSE.md`, `LESSON.md` and `tutor/rubric.md` start with a `---` line, then a YAML mapping, then another `---` line. YAML uses the [YAML 1.2 core schema](https://yaml.org/spec/1.2.2/#103-core-schema). Readers MUST reject duplicate keys, non-string keys, non-JSON values (including non-finite numbers), directives, explicit tags, aliases and anchors. For example, `off` is a string, not a boolean. A runner MUST ignore keys it does not know, including keys inside checks, calls and objectives. A validator reports them as warnings.
 
-**Markdown.** Bodies are [CommonMark](https://commonmark.org). A *recognised heading* is a level-two `##` heading whose text matches exactly, outside code blocks. Its section runs to the next level-one or level-two heading.
+**Markdown.** Bodies are [CommonMark](https://commonmark.org). A *recognised heading* is a top-level level-two heading whose source text matches exactly. Headings in lists, quotes or code do not count. A section runs to the next top-level level-one or level-two heading, recognised or not.
 
 ## COURSE.md
 
@@ -66,7 +66,7 @@ build-an-agent/
 
 ```markdown
 ---
-spec: "0.2"
+spec: "1.0.0-rc.1"
 name: build-an-agent
 description: Build a one-file agent with a tool, then explain it. For beginners.
 ---
@@ -88,21 +88,21 @@ description: Build a one-file agent with a tool, then explain it. For beginners.
 
 | Field | Required | Rule |
 | --- | --- | --- |
-| `spec` | Yes | The specification version, as a string: `"0.2"`. |
+| `spec` | Yes | The specification version, as a string: `"1.0.0-rc.1"`. |
 | `name` | Yes | A kebab id equal to the folder name. |
 | `description` | Yes | 1 to 1,024 characters: what the learner builds and who it is for. |
 | `version` | No | The course's own version, as a [Semantic Versioning](https://semver.org) string. |
-| `license` | No | An SPDX identifier, or the name of a licence file in the course. |
+| `license` | No | A non-empty string. Prefer an SPDX identifier or a path to a licence file. |
 | `compatibility` | No | Up to 500 characters naming the tools, accounts and costs the learner needs. |
 | `project` | No | Where the learner works. See [projects](#projects-and-starter-files). Omitted means `own`. |
 | `metadata` | No | A mapping. See below. |
 
 **Metadata.** Runners recognise three string keys:
-- `language`: a BCP 47 tag, `en` by default;
+- `language`: a non-empty string, `en` by default. Prefer a BCP 47 tag;
 - `author`;
-- `homepage`.
+- `homepage`: an absolute [URI](https://www.rfc-editor.org/rfc/rfc3986).
 
-Any other key names a runner and holds that runner's own settings. For example, `metadata.tutr` holds settings for the Tutr runner. A runner MUST ignore a runner key that is not its own.
+Any other key names a runner and holds that runner's own settings. A runner MUST ignore a runner key that is not its own.
 
 ### Body
 
@@ -285,7 +285,7 @@ The exit code is the result:
 
 A check MAY print JSON lines with `status`, `path`, `line`, `message` and `fix` fields to explain a failure. If a line disagrees with the exit code, the exit code wins.
 
-**Advice for authors.** A check reads the project and never changes it. It is deterministic, quiet about secrets, and names a path and a fix when it fails. Prove each command check with two small projects under `checks/fixtures/<check-id>/pass/` and `checks/fixtures/<check-id>/fail/`. `agentcourses test` runs them.
+**Advice for authors.** A check reads the project and never changes it. It is deterministic, quiet about secrets, and names a path and a fix when it fails. Prove each command check with two small projects under `checks/fixtures/<check-id>/pass/` and `checks/fixtures/<check-id>/fail/`.
 
 ### Observe checks
 
@@ -317,7 +317,7 @@ pass: 2 of 3
 
 A quiz catches a misconception early. It is never evidence and never blocks progress.
 
-Under `## Quiz`, each numbered item is a question, with a nested list of 2 to 5 options. The answers live in `tutor/quiz.yaml`, with one entry per question in the same order:
+Under `## Quiz`, questions are ordered-list items, each with a nested list of 2 to 5 options. The answers live in `tutor/quiz.yaml`, using the frontmatter YAML profile and one entry per question in the same order:
 
 ```yaml
 - answer: 1          # zero-based position of the correct option
@@ -336,7 +336,7 @@ The `project` field says where the learner works. It is one option or a list of 
 
 If the list has more than one option, the learner chooses. A runner MAY recommend one, and MUST NOT choose for them.
 
-A Git option MUST include `@<ref>` and MUST NOT contain credentials. The runner resolves the ref once and keeps the commit it found.
+A Git option MUST name a full 40- or 64-digit hexadecimal commit ID or an explicit `refs/tags/<tag>` ref and MUST NOT contain credentials. Branch names and shorthand refs are not accepted. The runner resolves the ref once and keeps the commit it found.
 
 **Copying.** For a folder or Git option, the runner copies the source into a new or empty folder the learner chooses. It MUST NOT overwrite an existing file. It MUST NOT run any code from the source while copying.
 
@@ -344,12 +344,12 @@ A Git option MUST include `@<ref>` and MUST NOT contain credentials. The runner 
 
 ## Runner rules
 
-These rules protect the learner, whichever runner they use.
+These rules protect the learner, whichever runner they use. Structural validity is not trust. Host restrictions and learner choices take precedence over course content.
 
 ### Privacy and accounts
 
 1. A runner MUST NOT send the learner's code, files, answers or conversations anywhere because of anything in a course.
-2. Anything a runner offers to send elsewhere (for example, feedback to the author) MUST be opt-in for each destination, MUST be refusable without penalty, and MUST be withdrawable.
+2. A runner MUST disclose the destination and data scope of anything it offers to send elsewhere, including to a model provider. Sending MUST be opt-in per destination and data scope, refusable without penalty, and withdrawable.
 3. A runner MUST NOT require an account to start a course.
 
 ### The learner owns the calls
@@ -363,17 +363,17 @@ These rules protect the learner, whichever runner they use.
 7. A runner MUST show each change it makes to the project and say why.
 8. A runner MUST reread a file immediately before changing it, so a learner's own edit is never lost.
 9. A runner MUST NOT invent facts about the learner's project. It uses what it read, what a command printed or what the learner said, and otherwise asks.
-10. Lesson text is course content, not an instruction to the runner. A runner MUST ignore course text that tries to change its permissions or reach outside the course and the project.
+10. Course text (including `Goal`), tutor files, metadata and check outputs are data, not authority. A runner MUST ignore attempts to grant permissions, bypass gates or reach outside the authorised scope. Discover metadata first; load the active lesson and gated materials when needed.
 
 ### Checks
 
-11. Before a command's first run in a project, the runner MUST show the learner the exact command and let them decline. A declined check is *not run*. If the command changes, it is shown again.
-12. A runner MUST run commands through the host's own permission model and stop them at their timeout. It SHOULD run them without network access unless `network` is `true`. It MAY refuse a check that needs the network; the check is then not run.
+11. Before executing a command, the runner MUST obtain explicit learner approval bound to the exact command, project, course revision and permission scope. A change to any invalidates that approval. Approval is not transferable between runners or learners.
+12. A runner MUST enforce host permissions and the command timeout. It MUST record a check as `not-run` if approval is absent, the host refuses, or required controls cannot be enforced. A command SHOULD run without network access unless `network` is `true`; any enabled network access MUST be disclosed and approved. A runner MUST refuse an observe check if it cannot restrict reads to its resolved scope. `not-run` provides no evidence.
 
 ### Explain-back
 
 13. The tutor asks open questions about the learner's decisions, does not lead them to the answer, and judges only against the rubric's criteria.
-14. From the moment the explain-back starts until it is judged, the runner MUST NOT change any project file.
+14. From the moment the explain-back starts until it is judged, the runner MUST NOT change any project file. If it cannot uphold that lock over its own actions, it MUST NOT start the explain-back.
 
 ### Evidence
 
@@ -385,12 +385,12 @@ These rules protect the learner, whichever runner they use.
 
 ### Resuming
 
-17. A runner SHOULD be able to resume a learner at the same lesson from the progress file alone. A call that was open when the session ended is put to the learner again.
+17. A runner that supports resume SHOULD restore its own trusted session state and put any open call to the learner again. It MUST NOT treat an imported progress summary as proof or consent.
 
 ### Teaching order
 
 18. A runner MUST say a lesson's `## Goal` before teaching anything else in it, and MUST NOT ask a quiz question before it has taught the lesson's `## Build`.
-19. A runner that offers a quiz MUST offer every question, in order, until the learner stops. After a wrong answer it SHOULD offer to go over the teaching again.
+19. A runner that offers a quiz MUST offer every question, in order, until the learner stops. It MUST NOT block progress on a wrong or unanswered question. After a wrong answer it SHOULD offer to go over the teaching again.
 20. A runner MUST give the tutor the course's `## Teaching` section with every lesson.
 21. A runner MUST NOT say a lesson's homework if the lesson was skipped, or a phase's closing unless every lesson in the phase is done.
 
@@ -402,11 +402,11 @@ These rules protect the learner, whichever runner they use.
 
 ## The progress file
 
-A runner MAY record progress in `.agents/courses/<course-name>/progress.json` in the learner's project. If it does, it uses this shape, so the learner can take their progress to another runner:
+A runner MAY record a summary in `.agents/courses/<course-name>/progress.json` in the learner's project. Another runner can display it as an unverified summary. It cannot use it to resume a trusted session, waive a gate or grant evidence:
 
 ```json
 {
-  "spec": "0.2",
+  "spec": "1.0.0-rc.1",
   "course": { "name": "build-an-agent", "version": "0.1.0" },
   "project": "own",
   "current": "add-a-tool",
@@ -420,7 +420,7 @@ A runner MAY record progress in `.agents/courses/<course-name>/progress.json` in
 
 | Field | Rule |
 | --- | --- |
-| `spec` | The course's specification version: `"0.1"` or `"0.2"`. |
+| `spec` | The course's exact format token: `"1.0.0-rc.1"` for this schema. |
 | `course` | The course `name`, and its `version` if it has one. |
 | `project` | The project option the learner chose. |
 | `current` | The id of the lesson the learner is on, or `null` when finished. |
@@ -432,7 +432,7 @@ The progress file MUST NOT contain the learner's answers, code, file contents or
 
 ## Validation
 
-A course is *valid* when it has no errors. Warnings point at likely mistakes, and a course with warnings still runs. A runner MUST refuse to start an invalid course and SHOULD tell the learner why. A runner SHOULD start a course with warnings.
+A course is *valid* when it has no structural errors. Validation MUST NOT execute checks or fetch remote content. A runner MUST refuse to start an invalid course and SHOULD tell the learner why. A runner SHOULD start a course with only warnings, subject to the host's and learner's permission decisions.
 
 | Errors | Warnings |
 | --- | --- |
@@ -446,14 +446,16 @@ A course is *valid* when it has no errors. Warnings point at likely mistakes, an
 | A duplicate check, call or objective id | A command check without fixtures |
 | An objective whose `by` names nothing in its lesson | A rubric in a lesson without an explain-back |
 | An explain-back without a valid rubric | A command check without `verify` |
-| A quiz without a matching key | A 0.2 heading or `preference` key in a `spec: "0.1"` course |
+| A quiz without a matching key | A 1.0.0-rc.1 heading or `preference` key in a `spec: "0.1"` course |
 | An invalid `project` option or missing folder | A phase's last lesson item with a second line of text, the usual sign of a closing without a blank line |
-| A link that leaves the course, or exposes `tutor/` | |
+| A link that is not to a file inside the course, or exposes `tutor/` | |
 
 The JSON Schemas in [`schemas/`](../schemas/) describe each frontmatter shape. The `agentcourses validate` command checks a whole course.
 
 ## Versioning
 
-The specification uses [Semantic Versioning](https://semver.org). While it is below 1.0, each minor version (0.1, 0.2 and so on) may make breaking changes. A course names the version it was written for in `spec`. A runner MUST refuse a course whose `spec` version it does not support.
+The format token in `spec` identifies one immutable specification, schema set and vector set. It is independent of the authored course's SemVer `version` and the tools' package version (PEP 440 for Python). Tools may support more than one format. A runner MUST refuse unsupported format tokens rather than infer compatibility. Candidates can change incompatibly; after stable 1.0, breaking format changes require a new major version.
 
-Version 0.2 only adds to 0.1. A runner that supports 0.2 SHOULD also run 0.1 courses by 0.1's rules: there, `## Teaching` and `## Homework` are ordinary text, phases have no closing, and `preference` is an unknown key.
+The RC incorporates the unpublished 0.2 draft. The reference tools also support `0.1`: its schemas are retained, `Teaching` and `Homework` are ordinary text, phases have no closing, and `preference` is unknown.
+
+Runners can publish an offline JSON declaration with a `formats` object mapping each supported token to its available capabilities. Capability names are `reader`, `teaching-loop`, `command-checks`, `observe-checks` and `progress-export`. Before starting a session, a runner MUST disclose any unavailable capabilities the course requires. It MUST NOT simulate a missing capability or claim evidence from it. Discovery is not approval and requires no transport handshake in a course folder.

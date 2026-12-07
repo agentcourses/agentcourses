@@ -1,4 +1,5 @@
 {
   "course": "folder-name",
-  "valid": false
+  "valid": false,
+  "errors": ["name-mismatch"]
 }

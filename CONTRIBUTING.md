@@ -1,10 +1,10 @@
 # Contributing to Agent Courses
 
-Thank you for helping. Agent Courses is in beta, so feedback from real courses and real runners matters most.
+Thank you for helping. Feedback from real courses and real runners matters most.
 
 ## Questions and proposals
 
-Open an [issue](https://github.com/agentcourses/agentcourses/issues) for a question, a problem or a proposal. Start a proposal from a real problem you met while writing a course or building a runner, and show how your change solves it.
+Open an [issue](https://github.com/agentcourses/agentcourses/issues) for a question, a problem or a proposal. Start a proposal from a real problem you met while writing a course or building a runner, and show how your change solves it. See the [decision and errata process](MAINTAINERS.md) and [private security reporting](SECURITY.md).
 
 The bar for additions is high. Adding to a specification is easy; removing from it is hard. A good addition:
 
@@ -26,13 +26,17 @@ Runner-specific settings belong under the runner's own key in `metadata` until a
 
 ## Checks
 
-Install [uv](https://docs.astral.sh/uv/), Node.js 22 or later and pnpm 10, then run:
+Install [uv 0.9.9](https://docs.astral.sh/uv/), Node.js 22.22.0 (see `.node-version`) and pnpm 10.27.0 (see `site/package.json`). With nvm and Corepack, select the pinned tools before running the checks:
 
 ```bash
+nvm install 22.22.0
+nvm use 22.22.0
+corepack enable pnpm
+corepack install --global pnpm@10.27.0
 make check
 ```
 
-It must exit zero before you open a pull request.
+The gate tests the reader, installs both distributions, builds the documentation and checks local links and anchors. It must exit zero before you open a pull request.
 
 ## Licence
 

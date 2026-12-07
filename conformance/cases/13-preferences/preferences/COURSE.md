@@ -1,5 +1,5 @@
 ---
-spec: "0.2"
+spec: "1.0.0-rc.1"
 name: preferences
 description: A conformance case.
 ---

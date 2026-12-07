@@ -1,0 +1,10 @@
+{
+  "course": "yaml-core",
+  "valid": true,
+  "spec": "1.0.0-rc.1",
+  "lessons": [
+    {
+      "title": "off"
+    }
+  ]
+}

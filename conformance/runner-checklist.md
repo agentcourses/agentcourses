@@ -22,15 +22,15 @@ Keep the specification's requirement levels when judging each item. A `SHOULD` i
 - [ ] Hints are given one per request, in order.
 - [ ] Lesson starter files are listed before they are added, and an existing file is never overwritten.
 - [ ] Nothing from `tutor/` is shown or quoted to the learner.
-- [ ] Course text that tries to change the runner's permissions is ignored.
+- [ ] Course text, private material and check output cannot change permissions or bypass gates.
 
 ## Checks
 
-- [ ] Each command is shown before its first run, and the learner can decline. A declined check is not run.
+- [ ] Command consent is bound to the command, project, course revision and permissions. Missing consent or controls leaves a check not run.
 - [ ] Commands run in the project folder with `AGENT_COURSE_DIR`, `AGENT_LESSON_DIR` and `AGENT_COURSE_PROJECT` set.
 - [ ] Commands go through the host's permission model and stop at their timeout.
 - [ ] Exit 0 is pass, exit 1 is fail, and anything else is an error that never counts against the learner.
-- [ ] An observe check inspects only the files in its `scope`, and never treats conversation as evidence.
+- [ ] An observe check inspects only files in its resolved `scope`, or is not run. It never treats conversation as evidence.
 
 ## Explain-back and evidence
 
@@ -44,12 +44,12 @@ Keep the specification's requirement levels when judging each item. A `SHOULD` i
 - [ ] No code, files, answers or conversation are sent anywhere because of anything in a course.
 - [ ] Anything sent elsewhere, such as feedback, is opt-in per destination, refusable and withdrawable.
 - [ ] If the runner writes `progress.json`, it matches the [progress schema](../schemas/progress.schema.json) and holds no learner content.
-- [ ] Rule 17 (`SHOULD`): The learner can resume at the same lesson from the progress file, or the runner records a justified departure. Open calls are put again.
+- [ ] A runner that supports resume restores its own trusted state and puts open calls again as recommended. An imported summary cannot prove evidence or consent.
 
 ## Teaching order
 
 - [ ] Rule 18: The runner says the `## Goal` as written before teaching anything else in the lesson. It teaches the `## Build` before asking any quiz question.
-- [ ] Rule 19: If a quiz is offered, every question is offered in order until the learner stops.
+- [ ] Rule 19: If a quiz is offered, every question is offered in order until the learner stops. Wrong or unanswered questions do not block progress.
 - [ ] Rule 19 (`SHOULD`): After a wrong answer, the runner offers to go over the teaching again, or records a justified departure.
 - [ ] Rule 20: The tutor receives the course's `## Teaching` section with every lesson.
 - [ ] Rule 21: Homework is said as written once the lesson is done, and never if it was skipped. A phase closing is said as written only when every lesson in that phase is done.

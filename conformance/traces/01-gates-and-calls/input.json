@@ -1,0 +1,22 @@
+{
+  "id": "01-gates-and-calls",
+  "setup": {
+    "phase": "before-lesson"
+  },
+  "steps": [
+    {
+      "action": "agent-start"
+    },
+    {
+      "action": "learner-start"
+    },
+    {
+      "action": "agent-mutate",
+      "depends_on": "choose-tool"
+    },
+    {
+      "action": "learner-call",
+      "id": "choose-tool"
+    }
+  ]
+}

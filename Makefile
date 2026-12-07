@@ -9,13 +9,15 @@ check-python:
 	uv sync --locked
 	uv run --locked pytest -q
 
-# The wheel must carry the schemas and conformance cases it reads at run time.
+# Both distributions must install and carry the resources read at run time.
 check-package:
 	rm -rf .runtime/dist
-	uv build --wheel --out-dir .runtime/dist
-	uv run --locked python -c "import sys, zipfile, glob; names = zipfile.ZipFile(glob.glob('.runtime/dist/*.whl')[0]).namelist(); missing = [n for n in ('agentcourses/schemas/course.schema.json', 'agentcourses/conformance_cases/01-minimal-course/expected.json') if n not in names]; sys.exit(f'wheel is missing {missing}' if missing else 0)"
+	uv build --out-dir .runtime/dist
+	uv run --locked python scripts/smoke_distribution.py .runtime/dist
+	uv run --locked python scripts/check_release.py
 
 check-site:
 	pnpm --dir site install --frozen-lockfile --config.confirmModulesPurge=false
 	pnpm --dir site run check
 	pnpm --dir site run build
+	uv run --locked python site/scripts/check_links.py

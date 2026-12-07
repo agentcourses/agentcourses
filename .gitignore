@@ -15,4 +15,6 @@ dist/
 site/.astro/
 site/dist/
 site/public/schemas/
+site/public/conformance/
+site/public/specification/
 site/public/examples/
