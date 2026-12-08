@@ -456,6 +456,6 @@ The JSON Schemas in [`schemas/`](../schemas/) describe each frontmatter shape. T
 
 The format token in `spec` identifies one immutable specification, schema set and vector set. It is independent of the authored course's SemVer `version` and the tools' package version (PEP 440 for Python). Tools may support more than one format. A runner MUST refuse unsupported format tokens rather than infer compatibility. Candidates can change incompatibly; after stable 1.0, breaking format changes require a new major version.
 
-The RC incorporates the unpublished 0.2 draft. The reference tools also support `0.1`: its schemas are retained, `Teaching` and `Homework` are ordinary text, phases have no closing, and `preference` is unknown.
+The RC incorporates the unpublished 0.2 draft. The reference tools also support `0.1`: its schemas and legacy YAML decoding are retained, `Teaching` and `Homework` are ordinary text, phases have no closing, and `preference` is unknown.
 
 Runners can publish an offline JSON declaration with a `formats` object mapping each supported token to its available capabilities. Capability names are `reader`, `teaching-loop`, `command-checks`, `observe-checks` and `progress-export`. Before starting a session, a runner MUST disclose any unavailable capabilities the course requires. It MUST NOT simulate a missing capability or claim evidence from it. Discovery is not approval and requires no transport handshake in a course folder.

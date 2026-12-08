@@ -4,7 +4,7 @@ from pathlib import Path
 
 import pytest
 
-from agentcourses import describe, load
+from agentcourses import SPEC_VERSION, describe, load
 
 COURSE = """---
 spec: "0.1"
@@ -102,6 +102,19 @@ def codes(root, level):
 def test_the_sample_course_is_clean(course):
     assert codes(course, "error") == []
     assert codes(course, "warning") == []
+
+
+def test_legacy_course_and_lesson_keep_their_yaml_scalar_rules(course):
+    edit(course, "COURSE.md", "description: A sample course.", "description: 1e3")
+    edit(course, "make/LESSON.md", "title: Make it", "title: 1e3")
+    assert describe(course)["lessons"][0]["title"] == "1e3"
+    edit(course, "COURSE.md", 'spec: "0.1"', f'spec: "{SPEC_VERSION}"')
+    assert codes(course, "error") == ["bad-field", "bad-field"]
+
+
+def test_duplicate_format_token_cannot_select_legacy_yaml(course):
+    edit(course, "COURSE.md", 'spec: "0.1"', f'spec: "{SPEC_VERSION}"\nspec: "0.1"')
+    assert codes(course, "error") == ["bad-frontmatter"]
 
 
 def edit(root, rel, old, new):

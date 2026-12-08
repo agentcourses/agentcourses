@@ -6,6 +6,7 @@ import math
 import re
 from dataclasses import dataclass, field
 
+import yaml as legacy_yaml
 from markdown_it import MarkdownIt
 from ruamel.yaml import YAML, YAMLError
 from ruamel.yaml.nodes import ScalarNode
@@ -38,7 +39,13 @@ class CoreResolver(VersionedResolver):
         return super().resolve(kind, value, implicit)
 
 
-def load_yaml(text: str):
+def load_yaml(text: str, *, legacy: bool = False):
+    if legacy:
+        try:
+            return legacy_yaml.safe_load(text)
+        except (legacy_yaml.YAMLError, ValueError, TypeError, OverflowError, RecursionError) as error:
+            raise FrontmatterError(f"invalid YAML: {error}") from error
+
     yaml = YAML(typ="safe", pure=True)
     yaml.version = (1, 2)
     yaml.Resolver = CoreResolver
@@ -53,6 +60,24 @@ def load_yaml(text: str):
     except (YAMLError, ValueError, TypeError, OverflowError, RecursionError) as error:
         raise FrontmatterError(f"invalid YAML: {error}") from error
     return data
+
+
+def _declares_legacy_format(text: str) -> bool:
+    try:
+        document = legacy_yaml.compose(text, Loader=legacy_yaml.SafeLoader)
+    except (legacy_yaml.YAMLError, RecursionError):
+        return False
+    if not isinstance(document, legacy_yaml.MappingNode):
+        return False
+    versions = [
+        value for key, value in document.value
+        if isinstance(key, legacy_yaml.ScalarNode) and key.tag == "tag:yaml.org,2002:str" and key.value == "spec"
+    ]
+    return (
+        len(versions) == 1
+        and versions[0].tag == "tag:yaml.org,2002:str"
+        and versions[0].value == "0.1"
+    )
 
 
 def _check_json(value):
@@ -83,14 +108,16 @@ class Block:
     items: list[list[Block]] = field(default_factory=list)
 
 
-def split_frontmatter(text: str) -> tuple[dict, str, int]:
+def split_frontmatter(text: str, *, legacy: bool | None = False) -> tuple[dict, str, int]:
     """Return the frontmatter mapping, the body and the body's first line number."""
     lines = text.splitlines(keepends=True)
     if not lines or lines[0].strip() != "---":
         raise FrontmatterError("the file must start with a --- line")
     for index, line in enumerate(lines[1:], start=1):
         if line.strip() == "---":
-            data = load_yaml("".join(lines[1:index]))
+            yaml_text = "".join(lines[1:index])
+            use_legacy = _declares_legacy_format(yaml_text) if legacy is None else legacy
+            data = load_yaml(yaml_text, legacy=use_legacy)
             if not isinstance(data, dict):
                 raise FrontmatterError("the frontmatter must be a YAML mapping")
             return data, "".join(lines[index + 1 :]), index + 2

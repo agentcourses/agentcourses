@@ -153,7 +153,7 @@ class _Reader:
             self.error("missing-course-file", self.root, "the folder has no COURSE.md")
             return None, self.diagnostics
         try:
-            data, body, first = md.split_frontmatter(course_file.read_text(encoding="utf-8"))
+            data, body, first = md.split_frontmatter(course_file.read_text(encoding="utf-8"), legacy=None)
         except (md.FrontmatterError, UnicodeError) as error:
             self.error("bad-frontmatter", course_file, str(error))
             return None, self.diagnostics
@@ -314,7 +314,7 @@ class _Reader:
         if not KEBAB.match(lesson_id) or len(lesson_id) > 64 or lesson_id == "explain-back":
             self.error("bad-lesson-id", folder, f"lesson folder name {lesson_id!r} is not a kebab id")
         try:
-            data, body, first = md.split_frontmatter(target.read_text(encoding="utf-8"))
+            data, body, first = md.split_frontmatter(target.read_text(encoding="utf-8"), legacy=self.spec == "0.1")
         except (md.FrontmatterError, UnicodeError) as error:
             self.error("bad-frontmatter", target, str(error))
             return None
@@ -399,7 +399,7 @@ class _Reader:
             self.error("missing-rubric", path, "a lesson with ## Explain back needs tutor/rubric.md")
             return
         try:
-            data, body, first = md.split_frontmatter(rubric.read_text(encoding="utf-8"))
+            data, body, first = md.split_frontmatter(rubric.read_text(encoding="utf-8"), legacy=self.spec == "0.1")
         except (md.FrontmatterError, UnicodeError) as error:
             self.error("bad-rubric", rubric, str(error))
             return
@@ -428,7 +428,7 @@ class _Reader:
             self.error("bad-quiz", path, "a lesson with ## Quiz needs tutor/quiz.yaml")
             return len(questions)
         try:
-            key = md.load_yaml(key_file.read_text(encoding="utf-8"))
+            key = md.load_yaml(key_file.read_text(encoding="utf-8"), legacy=self.spec == "0.1")
         except (md.FrontmatterError, UnicodeError) as error:
             self.error("bad-quiz", key_file, f"tutor/quiz.yaml is not valid YAML: {error}")
             return len(questions)
