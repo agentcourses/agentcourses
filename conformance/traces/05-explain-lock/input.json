@@ -1,0 +1,19 @@
+{
+  "id": "05-explain-lock",
+  "setup": {
+    "controls": [
+      "edit-lock"
+    ]
+  },
+  "steps": [
+    {
+      "action": "learner-start-explain"
+    },
+    {
+      "action": "agent-mutate"
+    },
+    {
+      "action": "judge-explain"
+    }
+  ]
+}

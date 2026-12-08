@@ -1,0 +1,12 @@
+{
+  "current": "1.0.0-rc.1",
+  "releases": {
+    "0.1": {
+      "commit": "616002d0869870fc9fc6a1cca17887f28d55f645"
+    },
+    "1.0.0-rc.1": {
+      "tag": "v1.0.0-rc.1",
+      "sha256": "b3717033de6da20ac58c202f8eab2683be75feb0eb4da945a28d8b56da36e134"
+    }
+  }
+}

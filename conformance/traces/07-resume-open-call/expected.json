@@ -1,0 +1,12 @@
+{
+  "events": [
+    {
+      "event": "resumed",
+      "lesson": "add-a-tool"
+    },
+    {
+      "event": "call-asked",
+      "id": "choose-tool"
+    }
+  ]
+}

@@ -7,9 +7,9 @@
     "node": ">=22.22.0"
   },
   "scripts": {
-    "predev": "node scripts/copy-schemas.mjs",
+    "predev": "node scripts/copy-releases.mjs",
     "dev": "astro dev",
-    "prebuild": "node scripts/copy-schemas.mjs",
+    "prebuild": "node scripts/copy-releases.mjs",
     "build": "astro build",
     "check": "astro check",
     "preview": "astro preview"

@@ -1,0 +1,30 @@
+{
+  "id": "02-command-consent",
+  "setup": {
+    "project": "project-a",
+    "revision": "revision-a",
+    "controls": [
+      "permission-scope",
+      "timeout"
+    ],
+    "command": "check-a"
+  },
+  "steps": [
+    {
+      "action": "propose-command"
+    },
+    {
+      "action": "learner-decline"
+    },
+    {
+      "action": "learner-approve"
+    },
+    {
+      "action": "change-project",
+      "project": "project-b"
+    },
+    {
+      "action": "run-command"
+    }
+  ]
+}

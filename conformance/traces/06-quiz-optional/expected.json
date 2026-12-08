@@ -1,0 +1,14 @@
+{
+  "events": [
+    {
+      "event": "answer-recorded",
+      "correct": false
+    },
+    {
+      "event": "quiz-stopped"
+    },
+    {
+      "event": "lesson-advanced"
+    }
+  ]
+}

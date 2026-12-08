@@ -1,0 +1,17 @@
+{
+  "id": "03-host-refusal",
+  "setup": {
+    "project": "project-a",
+    "revision": "revision-a",
+    "controls": [
+      "permission-scope"
+    ],
+    "command": "check-a",
+    "approved": true
+  },
+  "steps": [
+    {
+      "action": "run-command"
+    }
+  ]
+}

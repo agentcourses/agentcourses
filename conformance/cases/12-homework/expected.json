@@ -1,0 +1,15 @@
+{
+  "course": "homework",
+  "valid": true,
+  "spec": "1.0.0-rc.1",
+  "teaching": false,
+  "phases": [],
+  "lessons": [
+    {
+      "id": "finish",
+      "calls": [],
+      "homework": true,
+      "preferences": {}
+    }
+  ]
+}

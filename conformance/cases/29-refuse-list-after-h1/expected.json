@@ -1,0 +1,7 @@
+{
+  "course": "list-after-h1",
+  "valid": false,
+  "errors": [
+    "missing-lessons"
+  ]
+}

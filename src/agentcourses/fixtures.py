@@ -27,8 +27,23 @@ class Result:
         return self.actual == self.expected
 
 
-def run_fixtures(course: Course) -> list[Result]:
-    """Each fixture runs in a temporary copy, so a faulty check cannot change it."""
+def missing_fixtures(course: Course) -> list[str]:
+    return [
+        f"{lesson.id}/{check.id}/{kind}"
+        for lesson in course.lessons
+        for check in lesson.checks
+        if check.kind == "command"
+        for kind in EXPECTED
+        if not (lesson.path / "checks" / "fixtures" / check.id / kind).is_dir()
+    ]
+
+
+def run_fixtures(course: Course, *, trusted: bool = False) -> list[Result]:
+    """Execute trusted local command checks in project copies, not in a sandbox."""
+    if not trusted:
+        raise ValueError("fixture execution requires explicit trust")
+    if missing := missing_fixtures(course):
+        raise ValueError(f"missing fixtures: {', '.join(missing)}")
     results = []
     for lesson in course.lessons:
         for check in lesson.checks:
@@ -56,7 +71,8 @@ def _run(course, lesson_dir, check, fixture) -> int | None:
         }
         try:
             done = subprocess.run(
-                check.run, shell=True, cwd=project, env=env, timeout=check.timeout, capture_output=True
+                check.run, shell=True, cwd=project, env=env, timeout=check.timeout,
+                stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL,
             )
         except subprocess.TimeoutExpired:
             return None

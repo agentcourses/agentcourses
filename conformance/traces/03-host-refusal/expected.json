@@ -1,0 +1,8 @@
+{
+  "events": [
+    {
+      "event": "check-result",
+      "result": "not-run"
+    }
+  ]
+}

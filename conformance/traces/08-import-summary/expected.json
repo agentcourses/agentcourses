@@ -1,0 +1,12 @@
+{
+  "events": [
+    {
+      "event": "summary-displayed",
+      "verified": false
+    },
+    {
+      "event": "gate-blocked",
+      "gate": "start"
+    }
+  ]
+}

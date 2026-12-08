@@ -1,11 +1,11 @@
 [project]
 name = "agentcourses"
-version = "0.1.0"
+version = "1.0.0rc1"
 description = "Validate, describe and test Agent Courses."
 readme = "README.md"
 license = "Apache-2.0"
 requires-python = ">=3.11"
-dependencies = ["PyYAML>=6.0", "markdown-it-py>=3.0", "jsonschema>=4.18"]
+dependencies = ["ruamel.yaml>=0.18", "PyYAML>=6.0", "markdown-it-py>=3.0", "jsonschema>=4.18", "rfc3986-validator>=0.1"]
 
 [project.urls]
 Homepage = "https://agentcourses.io"
@@ -28,6 +28,7 @@ packages = ["src/agentcourses"]
 [tool.hatch.build.targets.wheel.force-include]
 "schemas" = "agentcourses/schemas"
 "conformance/cases" = "agentcourses/conformance_cases"
+"conformance/traces" = "agentcourses/conformance_traces"
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]

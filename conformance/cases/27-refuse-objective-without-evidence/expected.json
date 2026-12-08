@@ -1,4 +1,5 @@
 {
   "course": "orphan-objective",
-  "valid": false
+  "valid": false,
+  "errors": ["unknown-evidence"]
 }

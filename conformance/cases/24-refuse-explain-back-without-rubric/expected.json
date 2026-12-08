@@ -1,4 +1,5 @@
 {
   "course": "no-rubric",
-  "valid": false
+  "valid": false,
+  "errors": ["missing-rubric"]
 }

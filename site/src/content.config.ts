@@ -1,13 +1,15 @@
 import { defineCollection } from 'astro:content';
 import type { Loader, LoaderContext } from 'astro/loaders';
-import { docsLoader } from '@astrojs/starlight/loaders';
-import { docsSchema } from '@astrojs/starlight/schema';
+import { docsLoader, i18nLoader } from '@astrojs/starlight/loaders';
+import { docsSchema, i18nSchema } from '@astrojs/starlight/schema';
+import { readFileSync } from 'node:fs';
 import { readFile } from 'node:fs/promises';
 import { join, posix } from 'node:path';
 import { pathToFileURL } from 'node:url';
 
 const root: string = import.meta.env.REPO_ROOT;
 const repository = 'https://github.com/agentcourses/agentcourses';
+const { current: format } = JSON.parse(readFileSync(join(root, 'spec/releases.json'), 'utf8'));
 
 /** Repository files that become whole pages. The file's first heading becomes the page title. */
 const pages = {
@@ -31,7 +33,7 @@ const routes: Record<string, string> = {
 
 /**
  * Points a link from a repository file at the site. Rendered files go to their page, schemas to
- * their copy under /schemas/0.1/, and anything else to the file on GitHub.
+ * their versioned copy, and anything else to the file on GitHub.
  */
 function siteHref(href: string, from: string): string {
   if (/^([a-z][a-z0-9+.-]*:|#|\/)/i.test(href)) return href;
@@ -40,7 +42,7 @@ function siteHref(href: string, from: string): string {
   const anchor = hash ? `#${hash}` : '';
   const route = routes[target];
   if (route) return hash ? route.replace(/#.*$/, '') + anchor : route;
-  if (/^schemas\/[^/]+\.json$/.test(target)) return `/schemas/0.1/${posix.basename(target)}${anchor}`;
+  if (/^schemas\/[^/]+\.json$/.test(target)) return `/schemas/${format}/${posix.basename(target)}${anchor}`;
   return `${repository}/blob/main/${target}${anchor}`;
 }
 
@@ -107,4 +109,5 @@ const embedLoader: Loader = {
 export const collections = {
   docs: defineCollection({ loader: docsAndRepositoryPages(), schema: docsSchema() }),
   embeds: defineCollection({ loader: embedLoader }),
+  i18n: defineCollection({ loader: i18nLoader(), schema: i18nSchema() }),
 };

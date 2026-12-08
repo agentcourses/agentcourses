@@ -7,7 +7,7 @@
 
 <p align="center">
   <a href="https://github.com/agentcourses/agentcourses/actions/workflows/check.yml"><img alt="make check" src="https://github.com/agentcourses/agentcourses/actions/workflows/check.yml/badge.svg?branch=main"></a>
-  <img alt="Specification: 0.1 beta" src="https://img.shields.io/badge/specification-0.1_beta-474745">
+  <img alt="Specification: 1.0.0 RC 1" src="https://img.shields.io/badge/specification-1.0.0_RC_1-474745">
   <a href="LICENSE"><img alt="Licence: Apache-2.0" src="https://img.shields.io/badge/licence-Apache--2.0-474745"></a>
 </p>
 
@@ -23,7 +23,7 @@ Agent Courses is an open format for courses that an AI agent teaches in your own
 A course is a folder of Markdown files. The author writes lessons, checks and rubrics. Any agent that supports the format can then tutor a learner through it: building with them, running the checks, and asking them to explain what they made. The agent may do the typing, but the learner makes the decisions, and only evidence counts as progress.
 
 > [!NOTE]
-> Agent Courses is in **beta** (0.1). The format may change before 1.0, and every change is listed in the [changelog](CHANGELOG.md).
+> The current draft is **1.0.0 RC 1**. It is a reference format, not a cross-runner interoperability guarantee. The tools still read 0.1 courses. See the [changelog](CHANGELOG.md) and [release plan](docs/release-plan.md).
 
 ## A complete course in three files
 
@@ -89,15 +89,21 @@ Bigger courses add phases, checks that run in the learner's project, learner cal
 ## Check a course
 
 ```bash
-uvx --from git+https://github.com/agentcourses/agentcourses agentcourses validate path/to/course
+# From a reviewed checkout of this repository:
+uv sync --locked
+uv run --locked agentcourses validate path/to/course
 ```
 
 | Command | What it does |
 | --- | --- |
 | `agentcourses validate <course>` | Reports errors (the course cannot run) and warnings (likely mistakes). Add `--json` for a report. |
-| `agentcourses test <course>` | Runs each command check against its `pass` and `fail` fixture projects. |
+| `agentcourses test <course>` | Checks fixture coverage without executing commands. For trusted local courses only, add `--trust-course` to run the fixtures. |
 | `agentcourses describe <course>` | Prints the runner-neutral reading of a course as JSON. |
 | `agentcourses conformance --adapter <command>` | Checks a runner's reading of a course against the [conformance cases](conformance). |
+| `agentcourses conformance --trace-adapter <command>` | Compares a runner simulator's [runtime traces](conformance/protocol.md#runtime-traces). |
+| `agentcourses capabilities` | Lists supported format tokens and capabilities as JSON. |
+
+When release assets are available, download the wheel from [GitHub Releases](https://github.com/agentcourses/agentcourses/releases) and run `uv tool install /path/to/downloaded.whl`. The candidate goes to TestPyPI, not production PyPI. The [release plan](docs/release-plan.md) sets the publication gates.
 
 ## What is in this repository
 

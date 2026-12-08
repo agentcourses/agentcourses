@@ -1,0 +1,23 @@
+{
+  "course": "phase-closing",
+  "valid": true,
+  "spec": "1.0.0-rc.1",
+  "teaching": false,
+  "phases": [
+    {
+      "title": "Choices",
+      "lessons": [
+        "finish"
+      ],
+      "closing": false
+    }
+  ],
+  "lessons": [
+    {
+      "id": "finish",
+      "calls": [],
+      "homework": false,
+      "preferences": {}
+    }
+  ]
+}

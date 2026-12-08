@@ -1,0 +1,13 @@
+{
+  "events": [
+    {
+      "event": "explain-started"
+    },
+    {
+      "event": "edit-blocked"
+    },
+    {
+      "event": "explain-judged"
+    }
+  ]
+}

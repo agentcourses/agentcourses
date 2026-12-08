@@ -9,15 +9,15 @@ from functools import cache
 from pathlib import Path
 from urllib.parse import unquote
 
-import yaml
 from jsonschema import Draft202012Validator
 
 from agentcourses import markdown as md
 
-SPEC_VERSION = "0.1"
+SPEC_VERSION = "1.0.0-rc.1"
+SUPPORTED_VERSIONS = {"0.1", SPEC_VERSION}
 KEBAB = re.compile(r"^[a-z0-9]+(-[a-z0-9]+)*$")
-COURSE_HEADINGS = {"Lessons", "Outcome", "Before you start"}
-LESSON_HEADINGS = {"Goal", "Build", "Hints", "Quiz", "Explain back"}
+COURSE_HEADINGS = {"Lessons", "Outcome", "Before you start", "Teaching"}
+LESSON_HEADINGS = {"Goal", "Build", "Hints", "Quiz", "Explain back", "Homework"}
 EVIDENCE = {"command": "checked", "observe": "observed"}
 NOT_LESSONS = {"starter", "tutor", "fixtures", ".git", "node_modules"}
 
@@ -70,13 +70,16 @@ class Course:
     project: list[str]
     metadata: dict
     lessons: list[Lesson]
-    phases: list[dict] | None  # [{"title", "intro", "lessons": [ids]}], or None without phases
+    phases: list[dict] | None  # [{"title", "intro", "lessons": [ids], optional "closing"}]
+    teaching: bool = False
 
 
 @cache
-def schema(name: str) -> dict:
+def schema(name: str, version: str = SPEC_VERSION) -> dict:
     packaged = Path(__file__).parent / "schemas"
     folder = packaged if packaged.is_dir() else Path(__file__).parents[2] / "schemas"
+    if version != SPEC_VERSION:
+        folder /= version
     return json.loads((folder / f"{name}.schema.json").read_text(encoding="utf-8"))
 
 
@@ -96,7 +99,11 @@ def describe(root: str | Path) -> dict:
         "name": course.name,
         "spec": course.spec,
         "project": course.project,
-        "phases": [{"title": p["title"], "lessons": p["lessons"]} for p in course.phases or []],
+        "teaching": course.teaching,
+        "phases": [
+            {"title": p["title"], "lessons": p["lessons"], "closing": bool(p.get("closing"))}
+            for p in course.phases or []
+        ],
         "lessons": [
             {
                 "id": lesson.id,
@@ -104,6 +111,8 @@ def describe(root: str | Path) -> dict:
                 "stage": lesson.stage,
                 "checks": [vars(check) for check in lesson.checks],
                 "calls": [call["id"] for call in lesson.calls],
+                "preferences": {call["id"]: call["preference"] for call in lesson.calls if "preference" in call},
+                "homework": "Homework" in lesson.headings,
                 "objectives": [{"id": o["id"], "evidence": _evidence(lesson, o["by"])} for o in lesson.objectives],
                 "explain_back": "Explain back" in lesson.headings,
                 "quiz": lesson.quiz,
@@ -122,6 +131,7 @@ def _evidence(lesson: Lesson, by: str) -> str:
 class _Reader:
     def __init__(self, root: Path):
         self.root = root.resolve()
+        self.spec = SPEC_VERSION
         self.diagnostics: list[Diagnostic] = []
         self.ids: dict[str, set[str]] = {"check": set(), "call": set(), "objective": set()}
 
@@ -139,20 +149,21 @@ class _Reader:
 
     def read(self):
         course_file = self.root / "COURSE.md"
-        if not course_file.is_file():
+        if not self.inside(course_file) or not course_file.is_file():
             self.error("missing-course-file", self.root, "the folder has no COURSE.md")
             return None, self.diagnostics
         try:
-            data, body, first = md.split_frontmatter(course_file.read_text(encoding="utf-8"))
+            data, body, first = md.split_frontmatter(course_file.read_text(encoding="utf-8"), legacy=None)
         except (md.FrontmatterError, UnicodeError) as error:
             self.error("bad-frontmatter", course_file, str(error))
             return None, self.diagnostics
         if "spec" in data and not isinstance(data["spec"], str):
             self.error("bad-field", course_file, f'spec must be a quoted string, such as spec: "{SPEC_VERSION}"')
             return None, self.diagnostics
-        if "spec" in data and data["spec"] != SPEC_VERSION:
+        if "spec" in data and data["spec"] not in SUPPORTED_VERSIONS:
             self.error("unsupported-spec", course_file, f"spec {data['spec']!r} is not supported; this is {SPEC_VERSION!r}")
             return None, self.diagnostics
+        self.spec = data.get("spec", SPEC_VERSION)
         self.check_schema("course", data, course_file)
         name = data.get("name")
         if isinstance(name, str) and name != self.root.name:
@@ -160,7 +171,7 @@ class _Reader:
 
         blocks = md.parse(body, first)
         found, order = md.sections(blocks)
-        self.check_headings(order, COURSE_HEADINGS, course_file)
+        self.check_headings(order, COURSE_HEADINGS, course_file, addition="Teaching")
         if "Outcome" not in found:
             self.warn("missing-outcome", course_file, "the course has no ## Outcome section")
         project = self.read_project(data.get("project", "own"), course_file)
@@ -182,32 +193,39 @@ class _Reader:
         course = Course(
             root=self.root,
             name=name if isinstance(name, str) else self.root.name,
-            spec=SPEC_VERSION,
+            spec=self.spec,
             description=data.get("description", ""),
             version=data.get("version"),
             project=project,
             metadata=data.get("metadata") or {},
             lessons=lessons,
             phases=phases,
+            teaching=self.spec == SPEC_VERSION and "Teaching" in found,
         )
         return course, self.diagnostics
 
     def check_schema(self, name, data, path, where=""):
-        validator = Draft202012Validator(schema(name))
-        for problem in sorted(validator.iter_errors(data), key=lambda e: list(e.path)):
+        validator = Draft202012Validator(
+            schema(name, self.spec),
+            format_checker=Draft202012Validator.FORMAT_CHECKER if self.spec == SPEC_VERSION else None,
+        )
+        for problem in sorted(validator.iter_errors(data), key=lambda e: tuple(map(str, e.path))):
             location = ".".join(str(p) for p in problem.path)
             code = "bad-project" if location.startswith("project") else "bad-field"
             if name in ("rubric", "quiz"):
                 code = f"bad-{name}"
             self.error(code, path, f"{where}{location or 'frontmatter'}: {problem.message}")
-        known = schema(name).get("properties", {})
+        known = schema(name, self.spec).get("properties", {})
         if isinstance(data, dict):
             for key in data.keys() - known.keys():
                 self.warn("unknown-key", path, f"{where}unknown key {key!r} is ignored")
 
-    def check_headings(self, order, recognised, path):
+    def check_headings(self, order, recognised, path, addition=None):
         seen = set()
         for text, line in order:
+            if text == addition and self.spec == "0.1":
+                self.warn("unsupported-heading", path, f"## {text} is ordinary text in spec 0.1; use spec {SPEC_VERSION} to recognise it", line)
+                continue
             if text in recognised and text in seen:
                 self.error("duplicate-heading", path, f"## {text} appears more than once", line)
             seen.add(text)
@@ -228,13 +246,41 @@ class _Reader:
         phases: list[dict] = []
         entries: list[tuple[str, int]] = []
         phase = None
-        for block in section:
+        # Only paragraphs after the phase's final list are its closing.
+        last_lists = set()
+        seen_list = False
+        for index in range(len(section) - 1, -1, -1):
+            block = section[index]
+            if block.kind == "heading" and block.level == 3:
+                seen_list = False
+            elif block.kind == "list" and not seen_list:
+                last_lists.add(index)
+                seen_list = True
+        closing = False
+        warned_closing = False
+        for index, block in enumerate(section):
             if block.kind == "heading" and block.level == 3:
                 phase = {"title": block.text, "intro": "", "lessons": []}
+                if self.spec == SPEC_VERSION:
+                    phase["closing"] = ""
                 phases.append(phase)
-            elif block.kind == "paragraph" and phase is not None and not phase["lessons"]:
-                phase["intro"] = (phase["intro"] + "\n\n" + block.text).strip()
+                closing = False
+                warned_closing = False
+            elif block.kind == "paragraph" and phase is not None:
+                if not phase["lessons"]:
+                    phase["intro"] = (phase["intro"] + "\n\n" + block.text).strip()
+                elif closing:
+                    if self.spec == SPEC_VERSION:
+                        phase["closing"] = (phase["closing"] + "\n\n" + block.text).strip()
+                    elif not warned_closing:
+                        self.warn("unsupported-phase-closing", path, f"a phase closing is ignored in spec 0.1; use spec {SPEC_VERSION} to recognise it", block.line)
+                        warned_closing = True
             elif block.kind == "list":
+                closing = index in last_lists
+                if phase is not None and closing and block.items:
+                    paragraphs = [b for b in block.items[-1] if b.kind == "paragraph"]
+                    if len(paragraphs) > 1 or any("\n" in b.text for b in paragraphs):
+                        self.warn("missing-phase-closing-break", path, "the phase's last lesson item has a second line of text; leave a blank line before a closing", block.items[-1][0].line)
                 for item in block.items:
                     hrefs = md.item_links(item)
                     line = item[0].line if item else block.line
@@ -249,9 +295,12 @@ class _Reader:
         return entries, phases or None
 
     def read_lesson(self, href, line, course_file, seen):
-        target = (self.root / unquote(href.split("#")[0])).resolve()
-        if not md.is_relative(href) or target.name != "LESSON.md" or not target.is_file() or not target.is_relative_to(self.root):
+        target = self.link_target(course_file, href) if md.is_relative(href) else None
+        if target is None or target.name != "LESSON.md" or not target.is_file():
             self.error("bad-lesson-link", course_file, f"{href} is not a LESSON.md inside the course", line)
+            return None
+        if "tutor" in target.relative_to(self.root).parts:
+            self.error("tutor-link", course_file, f"link {href} exposes tutor-only material", line)
             return None
         folder = target.parent
         lesson_id = folder.name
@@ -265,21 +314,21 @@ class _Reader:
         if not KEBAB.match(lesson_id) or len(lesson_id) > 64 or lesson_id == "explain-back":
             self.error("bad-lesson-id", folder, f"lesson folder name {lesson_id!r} is not a kebab id")
         try:
-            data, body, first = md.split_frontmatter(target.read_text(encoding="utf-8"))
+            data, body, first = md.split_frontmatter(target.read_text(encoding="utf-8"), legacy=self.spec == "0.1")
         except (md.FrontmatterError, UnicodeError) as error:
             self.error("bad-frontmatter", target, str(error))
             return None
         self.check_schema("lesson", data, target)
         for key in ("checks", "calls", "objectives"):
             entries = data.get(key)
-            known = schema("lesson")["$defs"][key[:-1]]["properties"]
+            known = schema("lesson", self.spec)["$defs"][key[:-1]]["properties"]
             for index, entry in enumerate(entries if isinstance(entries, list) else []):
                 if isinstance(entry, dict):
                     for unknown in entry.keys() - known.keys():
                         self.warn("unknown-key", target, f"{key}[{index}]: unknown key {unknown!r} is ignored")
 
         found, order = md.sections(md.parse(body, first))
-        self.check_headings(order, LESSON_HEADINGS, target)
+        self.check_headings(order, LESSON_HEADINGS, target, addition="Homework")
         lesson = Lesson(
             id=lesson_id,
             path=folder,
@@ -287,9 +336,12 @@ class _Reader:
             stage=data.get("stage") if isinstance(data.get("stage"), str) else None,
             minutes=data.get("minutes") if isinstance(data.get("minutes"), int) else None,
             checks=[self.read_check(c, target) for c in _dicts(data.get("checks")) if isinstance(c.get("id"), str)],
-            calls=[c for c in _dicts(data.get("calls")) if isinstance(c.get("id"), str)],
+            calls=[
+                {key: value for key, value in c.items() if key != "preference" or self.spec == SPEC_VERSION}
+                for c in _dicts(data.get("calls")) if isinstance(c.get("id"), str)
+            ],
             objectives=[o for o in _dicts(data.get("objectives")) if isinstance(o.get("id"), str)],
-            headings={text for text, _ in order if text in LESSON_HEADINGS},
+            headings={text for text, _ in order if text in LESSON_HEADINGS and (text != "Homework" or self.spec == SPEC_VERSION)},
         )
         if "Goal" not in lesson.headings:
             self.error("missing-goal", target, "the lesson has no ## Goal section")
@@ -334,7 +386,7 @@ class _Reader:
             by = objective.get("by")
             if by == "explain-back" and "Explain back" not in lesson.headings:
                 self.error("unknown-evidence", path, f"objective {objective['id']!r} uses explain-back, but the lesson has none")
-            elif by != "explain-back" and by not in check_ids:
+            elif isinstance(by, str) and by != "explain-back" and by not in check_ids:
                 self.error("unknown-evidence", path, f"objective {objective['id']!r} names {by!r}, which is not a check in this lesson")
 
     def check_rubric(self, lesson, path):
@@ -343,11 +395,11 @@ class _Reader:
             if rubric.exists():
                 self.warn("unused-rubric", rubric, "the lesson has a rubric but no ## Explain back section")
             return
-        if not rubric.is_file():
+        if not self.inside(rubric) or not rubric.is_file():
             self.error("missing-rubric", path, "a lesson with ## Explain back needs tutor/rubric.md")
             return
         try:
-            data, body, first = md.split_frontmatter(rubric.read_text(encoding="utf-8"))
+            data, body, first = md.split_frontmatter(rubric.read_text(encoding="utf-8"), legacy=self.spec == "0.1")
         except (md.FrontmatterError, UnicodeError) as error:
             self.error("bad-rubric", rubric, str(error))
             return
@@ -364,17 +416,20 @@ class _Reader:
     def check_quiz(self, lesson, section, path) -> int:
         if section is None:
             return 0
-        questions = [item for block in section if block.kind == "list" for item in block.items]
+        lists = [block for block in section if block.kind == "list"]
+        if any(block.level != 1 for block in lists):
+            self.error("quiz-question-order", path, "quiz questions must be numbered")
+        questions = [item for block in lists for item in block.items]
         options = [sum(len(b.items) for b in item if b.kind == "list") for item in questions]
         if not questions or any(not 2 <= count <= 5 for count in options):
             self.error("bad-quiz", path, "each quiz question needs a nested list of 2 to 5 options")
         key_file = lesson.path / "tutor" / "quiz.yaml"
-        if not key_file.is_file():
+        if not self.inside(key_file) or not key_file.is_file():
             self.error("bad-quiz", path, "a lesson with ## Quiz needs tutor/quiz.yaml")
             return len(questions)
         try:
-            key = yaml.safe_load(key_file.read_text(encoding="utf-8"))
-        except (yaml.YAMLError, UnicodeError) as error:
+            key = md.load_yaml(key_file.read_text(encoding="utf-8"), legacy=self.spec == "0.1")
+        except (md.FrontmatterError, UnicodeError) as error:
             self.error("bad-quiz", key_file, f"tutor/quiz.yaml is not valid YAML: {error}")
             return len(questions)
         self.check_schema("quiz", key, key_file)
@@ -382,7 +437,8 @@ class _Reader:
             if len(key) != len(questions):
                 self.error("bad-quiz", key_file, f"the key has {len(key)} answers for {len(questions)} questions")
             for index, (entry, count) in enumerate(zip(key, options)):
-                if isinstance(entry, dict) and isinstance(entry.get("answer"), int) and entry["answer"] >= count:
+                answer = entry.get("answer") if isinstance(entry, dict) else None
+                if Draft202012Validator.TYPE_CHECKER.is_type(answer, "integer") and answer >= count:
                     self.error("bad-quiz", key_file, f"answer {index + 1} points past the last option")
         return len(questions)
 
@@ -398,11 +454,29 @@ class _Reader:
         for href in md.links(body):
             if href in skip or not md.is_relative(href):
                 continue
-            target = (path.parent / unquote(href.split("#")[0])).resolve()
-            if not target.is_relative_to(self.root) or not target.exists():
-                self.error("bad-link", path, f"link {href} leaves the course or points at nothing")
+            target = self.link_target(path, href)
+            if target is None or not target.is_file():
+                self.error("bad-link", path, f"link {href} must lead to a file inside the course")
             elif "tutor" in target.relative_to(self.root).parts:
                 self.error("tutor-link", path, f"link {href} exposes tutor-only material")
+
+    def inside(self, path):
+        try:
+            return path.resolve().is_relative_to(self.root)
+        except (OSError, RuntimeError, ValueError):
+            return False
+
+    def link_target(self, path, href):
+        local = unquote(href.split("#", 1)[0])
+        if not local or local.startswith("/") or any(char in local for char in "\\?:\0"):
+            return None
+        try:
+            target = (path.parent / local).resolve()
+            if target.is_relative_to(self.root):
+                return target
+        except (OSError, RuntimeError, ValueError):
+            pass
+        return None
 
     def check_unlisted(self, listed, project):
         listed = set(listed)

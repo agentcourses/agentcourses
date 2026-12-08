@@ -1,0 +1,24 @@
+{
+  "events": [
+    {
+      "event": "approval-requested",
+      "command": "check-a",
+      "project": "project-a",
+      "revision": "revision-a",
+      "scope": [
+        "project-read"
+      ]
+    },
+    {
+      "event": "check-result",
+      "result": "not-run"
+    },
+    {
+      "event": "approval-recorded"
+    },
+    {
+      "event": "check-result",
+      "result": "not-run"
+    }
+  ]
+}

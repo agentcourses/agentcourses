@@ -1,0 +1,14 @@
+{
+  "events": [
+    {
+      "event": "disclosure-approval-requested",
+      "destination": "provider-a",
+      "scope": [
+        "answers"
+      ]
+    },
+    {
+      "event": "disclosure-refused"
+    }
+  ]
+}

@@ -1,4 +1,5 @@
 {
   "course": "outside-phase",
-  "valid": false
+  "valid": false,
+  "errors": ["lesson-outside-phase"]
 }
