@@ -185,6 +185,18 @@ def test_quiz_key_must_match(course):
     assert "bad-quiz" in codes(course, "error")
 
 
+def test_quiz_key_checks_bounds_of_integral_floats(course):
+    edit(course, "COURSE.md", 'spec: "0.1"', f'spec: "{SPEC_VERSION}"')
+    edit(course, "make/LESSON.md", "## Build", "## Quiz\n\n1. Which?\n   - A\n   - B\n\n## Build")
+    write(course, {"make/tutor/quiz.yaml": "- answer: 1e0\n  why: B.\n"})
+    assert codes(course, "error") == []
+    write(course, {"make/tutor/quiz.yaml": "- answer: 2e0\n  why: Past the end.\n"})
+    _, diagnostics = load(course)
+    assert [(d.code, d.message) for d in diagnostics if d.level == "error"] == [
+        ("bad-quiz", "answer 1 points past the last option"),
+    ]
+
+
 WARNINGS = [
     ("unknown key", "COURSE.md", "name: sample\n", "name: sample\ncolour: blue\n", "unknown-key"),
     ("no outcome", "COURSE.md", "## Outcome", "## Result", "missing-outcome"),

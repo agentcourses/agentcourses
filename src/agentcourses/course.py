@@ -437,7 +437,8 @@ class _Reader:
             if len(key) != len(questions):
                 self.error("bad-quiz", key_file, f"the key has {len(key)} answers for {len(questions)} questions")
             for index, (entry, count) in enumerate(zip(key, options)):
-                if isinstance(entry, dict) and isinstance(entry.get("answer"), int) and entry["answer"] >= count:
+                answer = entry.get("answer") if isinstance(entry, dict) else None
+                if Draft202012Validator.TYPE_CHECKER.is_type(answer, "integer") and answer >= count:
                     self.error("bad-quiz", key_file, f"answer {index + 1} points past the last option")
         return len(questions)
 
