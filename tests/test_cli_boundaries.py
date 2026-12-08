@@ -27,6 +27,19 @@ def test_yaml_refuses_values_outside_the_profile(text):
         load_yaml(text)
 
 
+def test_validate_json_reports_out_of_range_yaml_escape(tmp_path, capsys):
+    (tmp_path / "COURSE.md").write_text(
+        f'---\nspec: "{SPEC_VERSION}"\ndescription: "\\U00110000"\n---\n',
+        encoding="utf-8",
+    )
+    assert main(["validate", str(tmp_path), "--json"]) == 1
+    captured = capsys.readouterr()
+    report = json.loads(captured.out)
+    assert report["valid"] is False
+    assert [error["code"] for error in report["errors"]] == ["bad-frontmatter"]
+    assert captured.err == ""
+
+
 def test_fixture_commands_require_trust(tmp_path, monkeypatch, capsys):
     course = tmp_path / "build-an-agent"
     shutil.copytree(ROOT / "examples" / course.name, course)

@@ -65,7 +65,7 @@ def load_yaml(text: str, *, legacy: bool = False):
 def _declares_legacy_format(text: str) -> bool:
     try:
         document = legacy_yaml.compose(text, Loader=legacy_yaml.SafeLoader)
-    except (legacy_yaml.YAMLError, RecursionError):
+    except (legacy_yaml.YAMLError, ValueError, OverflowError, RecursionError):
         return False
     if not isinstance(document, legacy_yaml.MappingNode):
         return False
