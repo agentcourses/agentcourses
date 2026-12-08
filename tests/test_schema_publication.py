@@ -9,6 +9,17 @@ ROOT = Path(__file__).parents[1]
 PUBLISHED_0_1 = "616002d0869870fc9fc6a1cca17887f28d55f645"
 
 
+def test_release_inputs_keep_lf_on_all_checkouts():
+    paths = (
+        "spec/specification.md", "schemas/course.schema.json", "schemas/0.1/course.schema.json",
+        "conformance/cases/01-minimal-course/expected.json", "conformance/traces/05-explain-lock/input.json",
+    )
+    attributes = subprocess.check_output(
+        ["git", "check-attr", "eol", "--", *paths], cwd=ROOT, text=True
+    )
+    assert attributes.splitlines() == [f"{path}: eol: lf" for path in paths]
+
+
 def test_clean_site_serves_both_spec_schema_and_vector_sets():
     output = ROOT / "site/public/schemas"
     shutil.rmtree(output, ignore_errors=True)

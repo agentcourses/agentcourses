@@ -1,0 +1,4 @@
+spec/specification.md text eol=lf
+schemas/**/*.json text eol=lf
+conformance/cases/** text=auto eol=lf
+conformance/traces/** text=auto eol=lf
